@@ -6,7 +6,6 @@ import dotenv from "dotenv";
 import connectDB from "./config/db.js";
 import Message from "./models/message.js";
 
-
 dotenv.config();
 connectDB();
 
@@ -16,12 +15,11 @@ const server = http.createServer(app);
 app.use(cors({ origin: "http://localhost:3000" }));
 app.use(express.json());
 
-// Socket.IO setup
 const io = new Server(server, {
   cors: { origin: "http://localhost:3000" },
 });
 
-// REST API: Get all messages
+// Get all messages
 app.get("/api/messages", async (req, res) => {
   try {
     const messages = await Message.find().sort({ createdAt: 1 });
@@ -31,22 +29,25 @@ app.get("/api/messages", async (req, res) => {
   }
 });
 
-// Socket.IO events
 io.on("connection", (socket) => {
-  console.log("🟢 User connected:", socket.id);
+  console.log("🟢 New user connected:", socket.id);
+
+  socket.on("join", (username) => {
+    socket.data.username = username;
+    console.log(`👋 ${username} joined the chat`);
+    io.emit("system", `${username} joined the chat`);
+  });
 
   socket.on("message", async (data) => {
-    console.log("💬 New message:", data);
-
-    // Save message to DB
-    const message = await Message.create({ text: data.text, user: data.user });
-
-    // Send to all clients
+    const message = await Message.create({
+      text: data.text,
+      user: data.user,
+    });
     io.emit("message", message);
   });
 
   socket.on("disconnect", () => {
-    console.log("🔴 User disconnected:", socket.id);
+    console.log(`🔴 ${socket.data.username || "User"} disconnected`);
   });
 });
 
